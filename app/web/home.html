@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Voice Laboratoriya</title>
+<link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="top">
+  <h1>AI Voice Sales Agent - Laboratoriya</h1><span class="tag">LAB</span>
+  <nav>
+    <a href="http://127.0.0.1:8001/" target="_blank">amoCRM (mock)</a>
+    <a href="http://127.0.0.1:8002/" target="_blank">Softphone (mijoz)</a>
+    <a href="http://127.0.0.1:8002/operator" target="_blank">Operator paneli</a>
+    <a href="/dashboard" target="_blank">Dashboard</a>
+  </nav>
+</header>
+<main>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Servislar holati</h2>
+    <div id="health" class="row"></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>1. amoCRM (mock)</h2>
+      <p>Marketing formasidan lead tushishini taqlid qiladi. Lead yaratsangiz, amoCRM webhook'i backend'ga keladi.</p>
+      <a href="http://127.0.0.1:8001/" target="_blank"><button class="primary">Ochish →</button></a>
+    </div>
+    <div class="card">
+      <h2>2. Softphone (mijoz telefoni)</h2>
+      <p>AI sizga qo'ng'iroq qiladi. Javob bering, robot ovozida eshiting va yozib yoki gapirib javob bering.</p>
+      <a href="http://127.0.0.1:8002/" target="_blank"><button class="primary">Ochish →</button></a>
+    </div>
+    <div class="card">
+      <h2>3. Operator paneli</h2>
+      <p>AI murakkab savolda yoki mijoz so'raganda qo'ng'iroqni shu yerga uzatadi (AI xulosasi bilan).</p>
+      <a href="http://127.0.0.1:8002/operator" target="_blank"><button class="primary">Ochish →</button></a>
+    </div>
+    <div class="card">
+      <h2>4. Dashboard (KPI)</h2>
+      <p>Qo'ng'iroqlar, contact rate, handoff, CRM yozish, latency, transcriptlar va audit jurnali.</p>
+      <a href="/dashboard" target="_blank"><button class="primary">Ochish →</button></a>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Tezkor sinov tartibi</h2>
+    <ol>
+      <li>Softphone va amoCRM sahifalarini yonma-yon oching.</li>
+      <li>amoCRM'da <b>Lead yaratish</b> tugmasini bosing (oddiy ssenariy).</li>
+      <li>2-4 soniyada softphone jiringlaydi → <b>Javob berish</b>.</li>
+      <li>AI bilan gaplashing, masalan: <code>Ha</code> → <code>Germaniya</code> → <code>Ombor ishchisi</code> → <code>Ha, 2 yil</code> →
+        <code>Yo'q</code> → <code>Nemis tili ozgina</code> → <code>Hozir</code> → <code>Ha, yozib qo'ying</code>.</li>
+      <li>amoCRM'da lead kartasini oching: maydonlar, teglar, izoh (xulosa) va vazifa yozilgan bo'ladi.</li>
+      <li>Boshqa ssenariylar: band (0000), javob yo'q (1111), noto'g'ri raqam (9999), "operator kerak",
+        "narxi qancha?", "viza kafolatmi?", "boshqa qo'ng'iroq qilmang", rus tilida javob.</li>
+    </ol>
+    <div class="row" style="margin-top:8px"><button class="bad" onclick="resetAll()">Laboratoriyani tozalash (barcha ma'lumot)</button></div>
+  </div>
+</main>
+<script>
+async function health() {
+  try {
+    const h = await (await fetch('/health')).json();
+    const pill = (ok, t) => `<span class="pill ${ok ? 'ok' : 'bad'}" style="flex:0 0 auto">${ok ? '✓' : '✗'} ${t}</span>`;
+    document.getElementById('health').innerHTML = pill(h.backend, 'Backend :8000') + pill(h.amocrm, 'amoCRM :8001') +
+      pill(h.telephony, '3CX :8002') + `<span class="muted">CRM navbati: ${h.outbox_pending} · faol sessiyalar: ${h.active_sessions}</span>`;
+  } catch (e) { document.getElementById('health').innerHTML = '<span class="pill bad">Backend ishlamayapti</span>'; }
+}
+async function resetAll() {
+  if (!confirm("Barcha laboratoriya ma'lumotlari (lead, qo'ng'iroq, transcript) o'chirilsinmi?")) return;
+  await fetch('/api/reset', {method: 'POST'}); health(); alert('Tozalandi');
+}
+health(); setInterval(health, 3000);
+</script>
+</body>
+</html>

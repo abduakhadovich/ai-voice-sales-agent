@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operator paneli</title>
+<link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="top">
+  <h1>Operator paneli</h1><span class="tag">MOCK 3CX</span>
+  <nav>
+    <a href="http://127.0.0.1:8000/">Lab bosh sahifa</a>
+    <a href="http://127.0.0.1:8001/">amoCRM (mock)</a>
+    <a href="/">Softphone (mijoz)</a>
+    <a href="http://127.0.0.1:8000/dashboard">Dashboard</a>
+  </nav>
+</header>
+<main>
+  <p class="muted">AI mijozni operatorga uzatganda shu yerda lead kartasi, AI xulosasi va suhbat matni chiqadi.
+    Qabul qilmasangiz yoki <b id="tmo"></b> soniya ichida javob bermasangiz, AI mijozga "operatorlar band" deb aytadi va callback vazifasi ochiladi.</p>
+  <div id="list"></div>
+  <div id="none" class="card empty">☕ Hozir uzatilgan qo'ng'iroq yo'q.</div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const drafts = {};
+async function post(path, body) {
+  await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})}); refresh();
+}
+function say(id) { const i = document.getElementById('op-' + id); drafts[id] = ''; post(`/ui/api/operator/${id}/say`, {text: i.value}); }
+function render(calls) {
+  document.querySelectorAll('input[id^="op-"]').forEach(i => drafts[i.id.slice(3)] = i.value);
+  const mine = calls.filter(c => c.transfer);
+  document.getElementById('none').style.display = mine.length ? 'none' : 'block';
+  document.getElementById('list').innerHTML = mine.map(c => {
+    const chat = `<div class="chat">${c.messages.map(m =>
+      `<div class="msg ${m.speaker}"><span class="who">${{agent:'🤖 AI', client:'🙋 Mijoz', operator:'👩‍💼 Siz', system:''}[m.speaker]}</span>${esc(m.text)}</div>`).join('')}</div>`;
+    let controls = '';
+    if (c.state === 'transfer_pending') controls = `<div class="row ring" style="margin:10px 0"><b style="flex:1">🔔 Kiruvchi transfer (${c.transfer_left} s qoldi)</b>
+      <button class="ok" onclick="post('/ui/api/operator/${c.id}/accept')">Qabul qilish</button>
+      <button class="bad" onclick="post('/ui/api/operator/${c.id}/decline')">Bandman</button></div>`;
+    else if (c.state === 'with_operator') controls = `<div class="row" style="margin-top:10px">
+      <input id="op-${c.id}" placeholder="Mijozga gapiring..." onkeydown="if(event.key==='Enter'){say('${c.id}')}">
+      <button class="primary" onclick="say('${c.id}')">Yuborish</button>
+      <button class="bad" onclick="post('/ui/api/operator/${c.id}/hangup')">Tugatish</button></div>`;
+    return `<div class="card" style="margin-bottom:16px">
+      <h2>${esc(c.to)} <span class="pill warn">${esc(c.state)}</span></h2>
+      <div class="grid"><div><h3>AI xulosasi (lead kartasi)</h3><div class="note">${esc(c.transfer.summary)}</div>
+      <div class="muted">Lead: <a href="http://127.0.0.1:8001/" target="_blank">amoCRM'da ochish</a> · call_ref ${esc(c.call_ref)}</div></div>
+      <div><h3>Suhbat</h3>${chat}${controls}</div></div></div>`;
+  }).join('');
+  mine.forEach(c => { const i = document.getElementById('op-' + c.id); if (i) i.value = drafts[c.id] || ''; });
+}
+let last = '';
+async function refresh() {
+  try {
+    const s = await (await fetch('/ui/api/state')).json();
+    const key = JSON.stringify(s.calls.map(c => [c.id, c.state, c.messages.length, c.state === 'transfer_pending' ? c.transfer_left : 0]));
+    if (key !== last) { last = key; render(s.calls); }
+  } catch (e) {}
+}
+document.getElementById('tmo').textContent = '25';
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

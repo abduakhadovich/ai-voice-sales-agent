@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock amoCRM</title>
+<link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="top">
+  <h1>amoCRM (mock)</h1><span class="tag">LABORATORIYA</span>
+  <nav>
+    <a href="http://127.0.0.1:8000/">Lab bosh sahifa</a>
+    <a href="http://127.0.0.1:8002/">Softphone (mijoz)</a>
+    <a href="http://127.0.0.1:8002/operator">Operator paneli</a>
+    <a href="http://127.0.0.1:8000/dashboard">Dashboard</a>
+  </nav>
+</header>
+<main>
+  <div class="grid" style="grid-template-columns: minmax(280px, 340px) 1fr;">
+    <div class="card">
+      <h2>Yangi lead (marketing formasi)</h2>
+      <label>Ism</label><input id="name" value="Aziz Karimov">
+      <label>Telefon</label><input id="phone" value="+998901234567">
+      <label>Tayyor ssenariy (telefon oxiri)</label>
+      <select id="scenario">
+        <option value="">Oddiy - softphone'da o'zingiz javob berasiz</option>
+        <option value="0000">...0000 - raqam band (busy)</option>
+        <option value="1111">...1111 - javob bermaydi (no answer)</option>
+        <option value="9999">...9999 - noto'g'ri raqam</option>
+      </select>
+      <label>Afzal til</label>
+      <select id="lang"><option value="uz">O'zbek</option><option value="ru">Rus</option></select>
+      <label>Manba</label>
+      <select id="source"><option>Landing forma</option><option>Instagram reklama</option><option>Telegram bot</option></select>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:10px">
+        <input type="checkbox" id="consent" checked style="width:auto"> Aloqa uchun rozilik bor
+      </label>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" onclick="createLead()">Lead yaratish</button>
+        <button onclick="resetAll()">Tozalash</button>
+      </div>
+      <p class="muted">Lead yaratilganda amoCRM webhook'i backend'ga yuboriladi va AI qo'ng'iroq navbatiga qo'yadi.</p>
+    </div>
+    <div class="card">
+      <h2>Lead'lar</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Lead</th><th>Telefon</th><th>Bosqich</th><th>AI status</th><th>Saralash</th><th>Teglar</th></tr></thead>
+        <tbody id="leads"></tbody>
+      </table>
+      <div id="empty" class="empty">Hali lead yo'q. Chapdagi forma orqali yarating.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px" id="detail"></div>
+</main>
+<script>
+let selected = null, statuses = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const statusPill = v => {
+  const cls = {completed:'ok', handoff:'warn', failed:'bad', no_answer:'bad', calling:'warn', answered:'warn'}[v] || '';
+  return v ? `<span class="pill ${cls}">${esc(v)}</span>` : '<span class="muted">-</span>';
+};
+const qualPill = v => {
+  const cls = {hot:'bad', warm:'warn', cold:'', unclear:''}[v] ?? '';
+  return v ? `<span class="pill ${cls}">${esc(v)}</span>` : '<span class="muted">-</span>';
+};
+async function api(path, opts) { const r = await fetch(path, opts); return r.json(); }
+async function createLead() {
+  let phone = document.getElementById('phone').value.trim();
+  const sc = document.getElementById('scenario').value;
+  if (sc) phone = phone.replace(/\d{4}$/, sc);
+  const body = { name: document.getElementById('name').value, phone,
+    preferred_language: document.getElementById('lang').value,
+    source: document.getElementById('source').value,
+    consent: document.getElementById('consent').checked };
+  const r = await api('/ui/api/leads', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  selected = r.id; load();
+}
+async function resetAll() {
+  if (!confirm("Barcha mock CRM ma'lumotlari o'chirilsinmi?")) return;
+  await api('/ui/api/reset', {method:'POST'}); selected = null; load();
+}
+async function setStatus(id, s) {
+  await api(`/ui/api/leads/${id}/status`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status_id: +s})});
+  load();
+}
+async function completeTask(id) { await api(`/ui/api/tasks/${id}/complete`, {method:'POST'}); load(); }
+function renderDetail(l) {
+  const el = document.getElementById('detail');
+  if (!l) { el.innerHTML = '<div class="empty">Lead tanlang - kartasi shu yerda ko\'rinadi.</div>'; return; }
+  const opts = Object.entries(statuses).map(([k,v]) => `<option value="${k}" ${+k===l.status_id?'selected':''}>${esc(v)}</option>`).join('');
+  const fields = Object.entries(l.fields).map(([k,v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  const notes = l.notes.map(n => `<div class="note"><span class="muted">${esc(n.created_at)}</span>\n${esc(n.text)}</div>`).join('') || '<div class="empty">Izoh yo\'q</div>';
+  const tasks = l.tasks.map(t => `<div class="note">${t.is_completed ? '✅' : '⏳'} ${esc(t.text)}
+<span class="muted">muddat: ${new Date(t.complete_till*1000).toLocaleString()}</span> ${t.is_completed ? '' : `<button onclick="completeTask(${t.id})">Bajarildi</button>`}</div>`).join('') || '<div class="empty">Vazifa yo\'q</div>';
+  const hooks = l.webhooks.map(w => `<div class="muted">${esc(w.created_at)} - ${esc(w.event)} -> ${esc(w.result)}</div>`).join('');
+  el.innerHTML = `<h2>Lead #${l.id}: ${esc(l.name)}</h2>
+    <div class="grid">
+      <div><h3>Ma'lumotlar</h3><table>
+        <tr><th>Telefon</th><td>${esc(l.phone)}</td></tr>
+        <tr><th>Manba</th><td>${esc(l.source)}</td></tr>
+        <tr><th>Bosqich</th><td><select onchange="setStatus(${l.id}, this.value)">${opts}</select></td></tr>
+        ${fields}
+        <tr><th>Teglar</th><td>${l.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</td></tr>
+      </table><h3>Webhook jurnali</h3>${hooks || '<div class="empty">-</div>'}</div>
+      <div><h3>Izohlar (notes)</h3>${notes}</div>
+      <div><h3>Vazifalar (tasks)</h3>${tasks}</div>
+    </div>`;
+}
+async function load() {
+  const leads = await api('/ui/api/leads');
+  document.getElementById('empty').style.display = leads.length ? 'none' : 'block';
+  document.getElementById('leads').innerHTML = leads.map(l => `
+    <tr class="click ${l.id===selected?'sel':''}" onclick="selected=${l.id};load()">
+      <td>${l.id}</td><td>${esc(l.name)}<div class="muted">${esc(l.created_at)}</div></td><td>${esc(l.phone)}</td>
+      <td>${esc(l.status)}</td><td>${statusPill(l.fields['AI call status'])}</td>
+      <td>${qualPill(l.fields['AI qualification'])}</td>
+      <td>${l.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</td></tr>`).join('');
+  renderDetail(leads.find(l => l.id === selected));
+}
+(async () => { statuses = (await api('/ui/api/meta')).statuses; load(); setInterval(load, 2000); })();
+</script>
+</body>
+</html>

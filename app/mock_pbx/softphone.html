@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijoz Softphone</title>
+<link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="top">
+  <h1>Mijoz telefoni (softphone)</h1><span class="tag">MOCK 3CX</span>
+  <nav>
+    <a href="http://127.0.0.1:8000/">Lab bosh sahifa</a>
+    <a href="http://127.0.0.1:8001/">amoCRM (mock)</a>
+    <a href="/operator">Operator paneli</a>
+    <a href="http://127.0.0.1:8000/dashboard">Dashboard</a>
+  </nav>
+</header>
+<main>
+  <div class="card" style="margin-bottom:16px">
+    <div class="row">
+      <label style="display:flex;gap:6px;align-items:center;margin:0;flex:0 0 auto">
+        <input type="checkbox" id="tts" checked style="width:auto"> Robot ovozi (TTS)
+      </label>
+      <label style="margin:0;flex:0 0 auto">Tezlik</label>
+      <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1.1" style="max-width:140px">
+      <label style="margin:0;flex:0 0 auto">Mikrofon tili</label>
+      <select id="micLang" style="max-width:160px"><option value="uz-UZ">O'zbek</option><option value="ru-RU">Rus</option></select>
+      <span class="muted" id="voiceInfo"></span>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Siz shu sahifada <b>mijoz</b> rolini o'ynaysiz. AI gaplarini robot ovozida eshitasiz,
+      javobni yozasiz yoki 🎤 tugmasi bilan aytasiz (STT brauzer qo'llasa ishlaydi).</p>
+  </div>
+  <div id="calls"></div>
+  <div id="none" class="card empty">📵 Hozir qo'ng'iroq yo'q. amoCRM (mock) sahifasida yangi lead yarating - AI sizga qo'ng'iroq qiladi.</div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const spoken = {};           // call_id -> nechta xabar o'qildi
+const drafts = {};           // call_id -> yozilayotgan matn
+let voices = [];
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+  const names = voices.map(v => v.lang).filter((v, i, a) => a.indexOf(v) === i);
+  document.getElementById('voiceInfo').textContent = voices.length ? `Ovozlar: ${names.slice(0, 6).join(', ')}${names.length > 6 ? '...' : ''}` : '';
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice(lang) {
+  const pref = lang === 'ru' ? ['ru'] : ['uz', 'tr', 'kk', 'ru'];
+  for (const p of pref) { const v = voices.find(v => v.lang.toLowerCase().startsWith(p)); if (v) return v; }
+  return voices[0];
+}
+function speak(text, lang) {
+  if (!document.getElementById('tts').checked || !('speechSynthesis' in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice(lang); if (v) { u.voice = v; u.lang = v.lang; }
+  u.rate = +document.getElementById('rate').value; u.pitch = 0.8;   // robotroq ovoz
+  speechSynthesis.speak(u);
+}
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})});
+  return r.json();
+}
+async function act(id, what) {
+  if (what === 'hangup') speechSynthesis.cancel();
+  await post(`/ui/api/calls/${id}/${what}`); refresh();
+}
+async function send(id, text) {
+  speechSynthesis.cancel();                       // barge-in: mijoz gapirsa AI to'xtaydi
+  drafts[id] = '';
+  const input = document.getElementById('in-' + id); if (input) { input.value = ''; input.disabled = true; }
+  await post(`/ui/api/calls/${id}/say`, {text}); refresh();
+}
+function mic(id) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("Bu brauzerda nutqni aniqlash (STT) yo'q. Javobni yozib yuboring."); return; }
+  speechSynthesis.cancel();
+  const r = new SR(); r.lang = document.getElementById('micLang').value; r.interimResults = false;
+  const btn = document.getElementById('mic-' + id); btn.textContent = '🔴 Tinglayapman...';
+  r.onresult = e => send(id, e.results[0][0].transcript);
+  r.onerror = e => alert('Mikrofon xatosi: ' + e.error);
+  r.onend = () => { btn.textContent = '🎤 Gapirish'; };
+  r.start();
+}
+function chat(c) {
+  return `<div class="chat" id="chat-${c.id}">${c.messages.map(m =>
+    `<div class="msg ${m.speaker}"><span class="who">${{agent:'🤖 AI agent', client:'🙋 Siz (mijoz)', operator:'👩‍💼 Operator', system:''}[m.speaker]}</span>${esc(m.text)}</div>`).join('')}</div>`;
+}
+function render(calls) {
+  document.getElementById('none').style.display = calls.length ? 'none' : 'block';
+  // yozilayotgan matnni saqlab qolamiz
+  document.querySelectorAll('input[id^="in-"]').forEach(i => drafts[i.id.slice(3)] = i.value);
+  const focused = document.activeElement && document.activeElement.id;
+  document.getElementById('calls').innerHTML = calls.map(c => {
+    let controls = '';
+    if (c.state === 'ringing') controls = `<div class="row ring"><b style="flex:1">📞 Kiruvchi qo'ng'iroq: ${esc(c.caller_id)}</b>
+        <button class="ok" onclick="act('${c.id}','answer')">Javob berish</button>
+        <button class="bad" onclick="act('${c.id}','decline')">Rad etish</button></div>`;
+    else if (['answered','transfer_pending','with_operator'].includes(c.state)) controls = `
+      ${chat(c)}
+      <div class="row" style="margin-top:10px">
+        <input id="in-${c.id}" placeholder="Javobingizni yozing va Enter bosing..." onkeydown="if(event.key==='Enter'){send('${c.id}', this.value)}">
+        <button class="primary" onclick="send('${c.id}', document.getElementById('in-${c.id}').value)">Yuborish</button>
+        <button id="mic-${c.id}" onclick="mic('${c.id}')">🎤 Gapirish</button>
+        <button onclick="send('${c.id}', '')" title="Javob bermaslik (sukut)">🤐 Sukut</button>
+        <button class="bad" onclick="act('${c.id}','hangup')">Go'shakni qo'yish</button>
+      </div>`;
+    else controls = chat(c);
+    const st = {ringing:'jiringlamoqda', answered:'suhbat', transfer_pending:'operatorga uzatilmoqda', with_operator:'operator bilan', ended:'tugadi'}[c.state];
+    return `<div class="card" style="margin-bottom:16px">
+      <h2>${esc(c.to)} <span class="pill ${c.state==='ended'?'':'warn'}">${st}</span>
+        ${c.end_reason ? `<span class="muted">${esc(c.end_reason)}</span>` : ''}</h2>${controls}</div>`;
+  }).join('');
+  calls.forEach(c => {
+    const i = document.getElementById('in-' + c.id);
+    if (i) { i.value = drafts[c.id] || ''; if (focused === i.id || c.state === 'answered') i.focus(); }
+    const box = document.getElementById('chat-' + c.id); if (box) box.scrollTop = box.scrollHeight;
+    // yangi agent/operator xabarlarini robot ovozida o'qish
+    const done = spoken[c.id] ?? 0;
+    c.messages.slice(done).forEach(m => { if (m.speaker === 'agent' || m.speaker === 'operator') speak(m.text, m.lang); });
+    spoken[c.id] = c.messages.length;
+  });
+}
+let last = '';
+async function refresh() {
+  try {
+    const s = await (await fetch('/ui/api/state')).json();
+    const key = JSON.stringify(s.calls.map(c => [c.id, c.state, c.messages.length]));
+    if (key !== last) { last = key; render(s.calls); }   // o'zgarmasa qayta chizmaymiz
+  } catch (e) {}
+}
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>

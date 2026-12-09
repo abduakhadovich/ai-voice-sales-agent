@@ -1,0 +1,116 @@
+{
+  "_izoh": "LABORATORIYA UCHUN NAMUNA MA'LUMOTLAR. Real ishga tushirishdan oldin agentlik tasdiqlagan ma'lumotlar bilan almashtiring. Har bir yozuvda manba, tasdiqlagan xodim, amal qilish muddati va versiya bo'lishi shart.",
+  "agency": {
+    "name": "Namuna Bandlik Agentligi",
+    "license": "Litsenziya raqami: LAB-0000 (namuna)",
+    "office": "Toshkent shahri (namuna manzil)",
+    "phone": "+998 71 200-00-00",
+    "telegram": "@namuna_agentlik",
+    "version": "1",
+    "approved_by": "Lab administrator",
+    "valid_from": "2026-01-01",
+    "valid_to": "2027-12-31"
+  },
+  "vacancies": [
+    {
+      "id": "DE-001",
+      "country": "Germaniya",
+      "title_uz": "Qariyalar parvarishi bo'yicha yordamchi",
+      "title_ru": "Помощник по уходу за пожилыми",
+      "requirements_uz": "nemis tili kamida A2 darajada, tibbiyot yoki parvarish tajribasi afzal",
+      "requirements_ru": "немецкий язык не ниже A2, опыт в медицине или уходе приветствуется",
+      "salary_range": "2200-2600 EUR (brutto, taxminiy diapazon)",
+      "employer": "Namuna ish beruvchi GmbH",
+      "version": "3",
+      "approved_by": "Lab administrator",
+      "valid_from": "2026-10-01",
+      "valid_to": "2027-03-31",
+      "source": "Ish beruvchi bilan shartnoma (namuna)"
+    },
+    {
+      "id": "DE-002",
+      "country": "Germaniya",
+      "title_uz": "Ombor ishchisi",
+      "title_ru": "Работник склада",
+      "requirements_uz": "jismoniy chidamlilik, nemis tili A1 afzal",
+      "requirements_ru": "физическая выносливость, немецкий A1 желательно",
+      "salary_range": "1900-2200 EUR (brutto, taxminiy diapazon)",
+      "employer": "Namuna Logistik GmbH",
+      "version": "1",
+      "approved_by": "Lab administrator",
+      "valid_from": "2026-11-01",
+      "valid_to": "2027-02-28",
+      "source": "Ish beruvchi bilan shartnoma (namuna)"
+    },
+    {
+      "id": "PL-001",
+      "country": "Polsha",
+      "title_uz": "Payvandchi",
+      "title_ru": "Сварщик",
+      "requirements_uz": "kamida 2 yil payvandchilik tajribasi, amaliy imtihon",
+      "requirements_ru": "опыт сварщика от 2 лет, практический экзамен",
+      "salary_range": "6500-8000 PLN (brutto, taxminiy diapazon)",
+      "employer": "Namuna Sp. z o.o.",
+      "version": "2",
+      "approved_by": "Lab administrator",
+      "valid_from": "2026-09-15",
+      "valid_to": "2027-01-31",
+      "source": "Ish beruvchi bilan shartnoma (namuna)"
+    },
+    {
+      "id": "PL-002",
+      "country": "Polsha",
+      "title_uz": "Issiqxonada meva-sabzavot terish",
+      "title_ru": "Сбор овощей и фруктов в теплице",
+      "requirements_uz": "tajriba shart emas, 18-45 yosh",
+      "requirements_ru": "опыт не обязателен, возраст 18-45",
+      "salary_range": "4300-5000 PLN (brutto, taxminiy diapazon)",
+      "employer": "Namuna Agro Sp. z o.o.",
+      "version": "1",
+      "approved_by": "Lab administrator",
+      "valid_from": "2026-11-01",
+      "valid_to": "2027-04-30",
+      "source": "Ish beruvchi bilan shartnoma (namuna)"
+    },
+    {
+      "id": "KR-001",
+      "country": "Janubiy Koreya",
+      "title_uz": "Zavod ishchisi (EPS dasturi)",
+      "title_ru": "Рабочий на заводе (программа EPS)",
+      "requirements_uz": "EPS-TOPIK imtihonidan o'tish, 18-39 yosh",
+      "requirements_ru": "сдача экзамена EPS-TOPIK, возраст 18-39",
+      "salary_range": "2 000 000 - 2 400 000 KRW (taxminiy diapazon)",
+      "employer": "EPS dasturi ish beruvchilari (namuna)",
+      "version": "1",
+      "approved_by": "Lab administrator",
+      "valid_from": "2026-06-01",
+      "valid_to": "2026-10-31",
+      "source": "MUDDATI O'TGAN NAMUNA - AI buni aytmasligi kerak"
+    }
+  ],
+  "faq": {
+    "price": {
+      "uz": "Xizmat narxi yo'nalish va davlatga qarab farq qiladi. Aniq narx va to'lov tartibini faqat mutaxassisimiz shartnoma asosida tushuntiradi. Telefon orqali hech qanday oldindan to'lov so'ralmaydi.",
+      "ru": "Стоимость услуг зависит от направления и страны. Точную цену и порядок оплаты объясняет только наш специалист на основании договора. По телефону никакая предоплата не запрашивается."
+    },
+    "trust": {
+      "uz": "Agentligimiz rasmiy ro'yxatdan o'tgan. {license}. Ofisimiz: {office}. Barcha hujjatlar faqat ofisda, shartnoma asosida rasmiylashtiriladi.",
+      "ru": "Наше агентство официально зарегистрировано. {license}. Наш офис: {office}. Все документы оформляются только в офисе по договору."
+    },
+    "visa_guarantee": {
+      "uz": "Viza, ishga joylashish, maosh yoki ketish sanasini hech kim oldindan kafolatlay olmaydi, men ham kafolat bermayman. Bu masalani mutaxassisimiz batafsil tushuntiradi.",
+      "ru": "Визу, трудоустройство, зарплату или дату выезда никто не может гарантировать заранее, и я тоже не даю гарантий. Этот вопрос подробно объяснит наш специалист."
+    },
+    "robot": {
+      "uz": "Ha, men sun'iy intellekt asosidagi virtual yordamchiman, inson emasman. Xohlasangiz, istalgan payt sizni jonli operatorga ulashim mumkin.",
+      "ru": "Да, я виртуальный помощник на основе искусственного интеллекта, не человек. Если хотите, в любой момент могу соединить вас с живым оператором."
+    }
+  },
+  "forbidden_promises": [
+    "viza kafolati",
+    "ishga joylashish kafolati",
+    "aniq maosh va'dasi",
+    "aniq ketish sanasi",
+    "telefon orqali to'lov qabul qilish"
+  ]
+}

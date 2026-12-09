@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agent Dashboard</title>
+<link rel="stylesheet" href="/static/lab.css">
+</head>
+<body>
+<header class="top">
+  <h1>Dashboard - AI qo'ng'iroqlar</h1><span class="tag">LAB</span>
+  <nav>
+    <a href="/">Lab bosh sahifa</a>
+    <a href="http://127.0.0.1:8001/">amoCRM (mock)</a>
+    <a href="http://127.0.0.1:8002/">Softphone (mijoz)</a>
+    <a href="http://127.0.0.1:8002/operator">Operator paneli</a>
+  </nav>
+</header>
+<main>
+  <div class="kpi" id="kpi"></div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h2>Qiziqish darajasi</h2><div id="interest"></div></div>
+    <div class="card"><h2>Natijalar (outcome)</h2><div id="outcomes"></div></div>
+    <div class="card"><h2>Operatorga uzatish sabablari</h2><div id="reasons"></div></div>
+  </div>
+  <div class="grid" style="margin-top:16px; grid-template-columns: 1fr 1fr;">
+    <div class="card">
+      <h2>Qo'ng'iroqlar</h2>
+      <table><thead><tr><th>Vaqt</th><th>Lead</th><th>Status</th><th>Urinish</th><th>Natija</th><th>Qiziqish</th></tr></thead>
+        <tbody id="calls"></tbody></table>
+      <div id="noCalls" class="empty">Hali qo'ng'iroq yo'q.</div>
+    </div>
+    <div class="card" id="detail"><div class="empty">Qo'ng'iroqni tanlang - transcript va audit shu yerda.</div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Audit jurnali (oxirgi 200)</h2>
+    <table><thead><tr><th>Vaqt</th><th>Kim</th><th>Amal</th><th>Obyekt</th><th>Natija</th></tr></thead><tbody id="audit"></tbody></table>
+  </div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let selected = new URLSearchParams(location.search).get('call');
+const j = async p => (await fetch(p)).json();
+const pct = v => v == null ? '—' : v + '%';
+const bars = rows => rows.length ? rows.map(r => { const [k, n] = [Object.values(r)[0], r.n];
+  return `<div class="row" style="margin:4px 0"><span style="flex:0 0 140px">${esc(k || '—')}</span>
+  <div style="flex:1;background:var(--bg);border-radius:4px;height:10px"><div style="width:${Math.min(100, n * 10)}%;height:10px;background:var(--accent);border-radius:4px"></div></div>
+  <b style="flex:0 0 30px;text-align:right">${n}</b></div>`; }).join('') : '<div class="empty">—</div>';
+async function load() {
+  const k = await j('/api/kpi');
+  const tiles = [
+    ['Qo\'ng\'iroq urinishlari', k.attempts], ['Contact rate', pct(k.contact_rate)], ['Suhbatlar', k.conversations],
+    ['Saralash to\'liqligi', pct(k.qualification_completion)], ['Handoff rate', pct(k.handoff_rate)],
+    ['Konversiya (konsultatsiya)', pct(k.conversion)], ['CRM write success', pct(k.crm_write_success) + (k.crm_pending ? ` (${k.crm_pending} navbatda)` : '')],
+    ['AI javob vaqti (o\'rt.)', k.latency_avg_ms + ' ms'], ['Do-not-call', k.do_not_call]];
+  document.getElementById('kpi').innerHTML = tiles.map(([l, v]) => `<div class="card"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join('');
+  document.getElementById('interest').innerHTML = bars(k.interest);
+  document.getElementById('outcomes').innerHTML = bars(k.outcomes);
+  document.getElementById('reasons').innerHTML = bars(k.handoff_reasons);
+  const calls = await j('/api/calls');
+  document.getElementById('noCalls').style.display = calls.length ? 'none' : 'block';
+  document.getElementById('calls').innerHTML = calls.map(c => `<tr class="click ${c.call_id===selected?'sel':''}" onclick="selected='${c.call_id}';load()">
+    <td>${esc((c.created_at||'').slice(11))}</td><td>#${c.lead_id}</td><td><span class="pill">${esc(c.status)}</span></td>
+    <td>${c.attempt}</td><td>${esc(c.outcome || '—')}</td><td>${esc(c.interest || '—')}</td></tr>`).join('');
+  if (selected) {
+    const d = await j('/api/calls/' + selected);
+    if (d.call) {
+      const q = d.qualification;
+      document.getElementById('detail').innerHTML = `<h2>Qo'ng'iroq ${esc(d.call.call_id)} (lead #${d.call.lead_id})</h2>
+        <div class="muted">Status: ${esc(d.call.status)} · natija: ${esc(d.call.outcome || '—')} · davomiyligi: ${d.call.duration ?? '—'} s · tugash sababi: ${esc(d.call.end_reason || '—')}</div>
+        ${q ? `<h3>AI xulosasi</h3><div class="note">${esc(q.summary)}</div>` : ''}
+        <h3>Transcript</h3><div class="chat">${d.turns.map(t => `<div class="msg ${t.speaker}"><span class="who">${t.speaker === 'agent' ? '🤖 AI' : t.speaker === 'client' ? '🙋 Mijoz' : ''} · ${esc(t.state)} · ${esc(t.language)}${t.latency_ms != null ? ' · ' + t.latency_ms + ' ms' : ''}</span>${esc(t.text)}</div>`).join('') || '<div class="empty">Suhbat yo\'q</div>'}</div>
+        <h3>Urinishlar</h3>${d.attempts.map(a => `<div class="muted">${esc(a.started_at)} · ${esc(a.provider_call_id)} → ${esc(a.result)}</div>`).join('') || '—'}
+        <h3>Audit</h3>${d.audit.map(a => `<div class="muted">${esc(a.timestamp)} · ${esc(a.actor)} · ${esc(a.action)} · ${esc(a.result)}</div>`).join('')}`;
+    }
+  }
+  const audit = await j('/api/audit');
+  document.getElementById('audit').innerHTML = audit.map(a => `<tr><td>${esc(a.timestamp)}</td><td>${esc(a.actor)}</td>
+    <td>${esc(a.action)}</td><td>${esc(a.object_id)}</td><td>${esc(a.result)}</td></tr>`).join('');
+}
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>
