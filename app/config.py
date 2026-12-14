@@ -34,6 +34,35 @@ def _int(name: str, default: int) -> int:
     return int(os.environ.get(name, default))
 
 
+# --- Ish rejimi -------------------------------------------------------------
+# APP_ENV=lab (standart): mock servislar, standart lab kalitlari ishlaydi.
+# Boshqa har qanday qiymat (masalan production): barcha sirlar .env'da
+# berilishi SHART, aks holda servis umuman ishga tushmaydi.
+APP_ENV = os.environ.get("APP_ENV", "lab").strip().lower()
+IS_LAB = APP_ENV == "lab"
+MIN_SECRET_LENGTH = 16
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _secret(name: str, lab_default: str | None) -> str:
+    """Sirni o'qish. Lab'da standart qiymat bor, productionda esa yo'q.
+
+    Productionda ma'lum (lab) qiymat yoki juda qisqa sir bilan ishga
+    tushib ketishning oldini oladi.
+    """
+    value = os.environ.get(name, "").strip()
+    if IS_LAB:
+        return value or (lab_default or "")
+    if not value:
+        raise ConfigError(f"{name} berilmagan (APP_ENV={APP_ENV}). .env faylini to'ldiring.")
+    if value.startswith("lab-") or len(value) < MIN_SECRET_LENGTH:
+        raise ConfigError(f"{name} xavfsiz emas: kamida {MIN_SECRET_LENGTH} belgi va lab qiymati bo'lmasin.")
+    return value
+
+
 # --- Portlar (laboratoriyada 3 ta alohida servis) -------------------------
 BACKEND_PORT = _int("BACKEND_PORT", 8000)
 CRM_PORT = _int("CRM_PORT", 8001)
@@ -44,9 +73,10 @@ BACKEND_URL = os.environ.get("BACKEND_URL", f"http://127.0.0.1:{BACKEND_PORT}")
 # --- amoCRM ---------------------------------------------------------------
 # Laboratoriyada mock amoCRM. Real akkauntda: https://<subdomain>.amocrm.ru
 AMO_BASE_URL = os.environ.get("AMO_BASE_URL", f"http://127.0.0.1:{CRM_PORT}")
-AMO_TOKEN = os.environ.get("AMO_TOKEN", "lab-secret-token")
-# Webhook imzosini tekshirish uchun umumiy kalit (lab uchun oddiy query-token)
-WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "lab-webhook-secret")
+AMO_TOKEN = _secret("AMO_TOKEN", "lab-secret-token")
+# Webhook URL'idagi maxfiy token. amoCRM webhook'larni imzolamaydi, shuning
+# uchun himoya = uzun tasodifiy sir + vaqtga bog'liq bo'lmagan solishtirish.
+WEBHOOK_SECRET = _secret("WEBHOOK_SECRET", "lab-webhook-secret")
 # Qaysi pipeline bosqichidagi lead'larga AI qo'ng'iroq qiladi
 AMO_TARGET_STATUS_ID = _int("AMO_TARGET_STATUS_ID", 101)  # "Yangi lead"
 
@@ -64,7 +94,7 @@ FIELD_IDS = {
 
 # --- Telefoniya (3CX) -----------------------------------------------------
 PBX_BASE_URL = os.environ.get("PBX_BASE_URL", f"http://127.0.0.1:{PBX_PORT}")
-PBX_API_KEY = os.environ.get("PBX_API_KEY", "lab-pbx-key")
+PBX_API_KEY = _secret("PBX_API_KEY", "lab-pbx-key")
 CALLER_ID = os.environ.get("CALLER_ID", "+998712000000")
 OPERATOR_EXTENSION = os.environ.get("OPERATOR_EXTENSION", "101")
 
@@ -81,3 +111,9 @@ SCHEDULER_TICK_SECONDS = 2
 # --- Agent ----------------------------------------------------------------
 AGENCY_NAME = os.environ.get("AGENCY_NAME", "Namuna Bandlik Agentligi")
 AGENT_NAME = os.environ.get("AGENT_NAME", "Lola")
+
+# --- Dashboard va boshqaruv API'si (/dashboard, /api/*) -------------------
+# HTTP Basic auth. Lab'da parol berilmasa ochiq (faqat 127.0.0.1),
+# productionda parol majburiy. /api/reset faqat lab'da ishlaydi.
+DASHBOARD_USER = os.environ.get("DASHBOARD_USER", "admin")
+DASHBOARD_PASSWORD = _secret("DASHBOARD_PASSWORD", "")
