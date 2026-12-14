@@ -14,12 +14,14 @@ Qo'shimcha: /dashboard (KPI), / (laboratoriya bosh sahifasi)
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -40,7 +42,7 @@ async def lifespan(_app):
         while True:
             try:
                 await service.scheduler_tick()
-            except Exception:  # noqa: BLE001 - scheduler hech qachon to'xtamasin
+            except Exception:  # scheduler hech qachon to'xtamasin
                 log.exception("scheduler xatosi")
             await asyncio.sleep(config.SCHEDULER_TICK_SECONDS)
 
@@ -53,15 +55,41 @@ app = FastAPI(title="AI Voice Sales Agent - Backend (laboratoriya)", lifespan=li
 app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
 
 
+def _same(given: str | None, expected: str) -> bool:
+    """Sirlarni vaqtga bog'liq bo'lmagan usulda solishtirish (timing attack'dan himoya)."""
+    return bool(expected) and hmac.compare_digest((given or "").encode(), expected.encode())
+
+
 def _check_pbx(key: str) -> None:
-    if key != config.PBX_API_KEY:
+    if not _same(key, config.PBX_API_KEY):
         raise HTTPException(status_code=401, detail="Noto'g'ri API kalit")
+
+
+_basic = HTTPBasic(auto_error=False)
+
+
+def require_dashboard(creds: HTTPBasicCredentials | None = Depends(_basic)) -> None:
+    """Dashboard va /api/* uchun HTTP Basic auth.
+
+    Lab rejimida parol berilmagan bo'lsa ochiq qoladi (servislar 127.0.0.1'da).
+    Productionda config DASHBOARD_PASSWORD'ni majburiy qiladi.
+    """
+    if config.IS_LAB and not config.DASHBOARD_PASSWORD:
+        return
+    ok = creds is not None and _same(creds.username, config.DASHBOARD_USER) & _same(
+        creds.password, config.DASHBOARD_PASSWORD)
+    if not ok:
+        raise HTTPException(status_code=401, detail="Login talab qilinadi",
+                            headers={"WWW-Authenticate": 'Basic realm="dashboard"'})
+
+
+admin = [Depends(require_dashboard)]
 
 
 # ------------------------------------------------------------------ amoCRM
 @app.post("/webhooks/amocrm")
 async def amocrm_webhook(request: Request, secret: str = ""):
-    if secret != config.WEBHOOK_SECRET:
+    if not _same(secret, config.WEBHOOK_SECRET):
         audit("webhook", "rejected_bad_secret", "-", "401")
         raise HTTPException(status_code=401, detail="Webhook imzosi noto'g'ri")
     form = dict(await request.form())
@@ -76,7 +104,7 @@ class ScheduleBody(BaseModel):
     amo_lead_id: int
 
 
-@app.post("/calls/schedule")
+@app.post("/calls/schedule", dependencies=admin)
 async def calls_schedule(body: ScheduleBody):
     try:
         lead = await service.crm.get_lead_full(body.amo_lead_id)
@@ -85,7 +113,7 @@ async def calls_schedule(body: ScheduleBody):
     return await service.schedule_lead(lead, source="manual")
 
 
-@app.post("/calls/{call_id}/finalize")
+@app.post("/calls/{call_id}/finalize", dependencies=admin)
 async def calls_finalize(call_id: str):
     try:
         return await service.finalize(call_id, "manual")
@@ -159,7 +187,7 @@ def _pct(a: int, b: int) -> float | None:
     return round(100 * a / b, 1) if b else None
 
 
-@app.get("/api/kpi")
+@app.get("/api/kpi", dependencies=admin)
 def kpi():
     q = db.one
     attempts = q("SELECT COUNT(*) n FROM call_attempts")["n"]
@@ -188,13 +216,13 @@ def kpi():
     }
 
 
-@app.get("/api/calls")
+@app.get("/api/calls", dependencies=admin)
 def list_calls():
     return db.all("SELECT c.*, q.interest, q.next_action FROM calls c LEFT JOIN qualification q ON q.call_id=c.call_id "
                   "ORDER BY c.created_at DESC LIMIT 200")
 
 
-@app.get("/api/calls/{call_id}")
+@app.get("/api/calls/{call_id}", dependencies=admin)
 def call_detail(call_id: str):
     call = service.get_call(call_id)
     if not call:
@@ -208,19 +236,21 @@ def call_detail(call_id: str):
     }
 
 
-@app.get("/api/audit")
+@app.get("/api/audit", dependencies=admin)
 def audit_list():
     return db.all("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200")
 
 
-@app.get("/api/knowledge")
+@app.get("/api/knowledge", dependencies=admin)
 def knowledge_list():
     return {"agency": knowledge.agency(), "vacancies": knowledge.all_vacancy_records()}
 
 
-@app.post("/api/reset")
+@app.post("/api/reset", dependencies=admin)
 async def reset_all():
-    """Laboratoriyani toza holatga qaytarish (barcha 3 servis)."""
+    """Laboratoriyani toza holatga qaytarish (barcha 3 servis). Faqat lab rejimida."""
+    if not config.IS_LAB:
+        raise HTTPException(status_code=404, detail="Topilmadi")
     db.reset(ALL_TABLES)
     service.SESSIONS.clear()
     service.PERSISTED.clear()
@@ -240,6 +270,6 @@ def home():
     return FileResponse(WEB / "home.html")
 
 
-@app.get("/dashboard")
+@app.get("/dashboard", dependencies=admin)
 def dashboard():
     return FileResponse(WEB / "dashboard.html")

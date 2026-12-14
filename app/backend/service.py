@@ -38,10 +38,19 @@ def _ts(dt: datetime | None = None) -> str:
     return (dt or datetime.now()).isoformat(timespec="seconds")
 
 
+CALL_COLUMNS = frozenset({
+    "lead_id", "provider_call_id", "status", "attempt", "next_attempt_at", "started_at", "answered_at",
+    "ended_at", "duration", "outcome", "end_reason", "session_id", "updated_at"})
+
+
 def _update_call(call_id: str, **cols) -> None:
     cols["updated_at"] = now_iso()
+    unknown = set(cols) - CALL_COLUMNS
+    if unknown:  # ustun nomlari SQL'ga qo'shiladi -> faqat oq ro'yxatdagilar
+        raise ValueError(f"calls jadvalida bunday ustun yo'q: {sorted(unknown)}")
     sets = ", ".join(f"{k}=?" for k in cols)
-    db.execute(f"UPDATE calls SET {sets} WHERE call_id=?", (*cols.values(), call_id))
+    db.execute(f"UPDATE calls SET {sets} WHERE call_id=?",  # nosec B608 - ustunlar CALL_COLUMNS'dan
+               (*cols.values(), call_id))
 
 
 def get_call(call_id: str) -> dict | None:
@@ -137,7 +146,7 @@ def check_eligibility(lead: dict) -> tuple[bool, str]:
         return False, "raqam do-not-call ro'yxatida"
     active = db.one(
         "SELECT c.call_id FROM calls c LEFT JOIN leads_map m ON m.amo_lead_id=c.lead_id "
-        f"WHERE (c.lead_id=? OR m.phone_hash=?) AND c.status IN {ACTIVE_STATUSES}", (lead["id"], ph))
+        "WHERE (c.lead_id=? OR m.phone_hash=?) AND c.status IN (?,?,?)", (lead["id"], ph, *ACTIVE_STATUSES))
     if active:
         return False, "dublikat: bu lead/raqam uchun faol qo'ng'iroq bor"
     if not lead["fields"].get(CONSENT_FIELD):

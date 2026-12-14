@@ -7,6 +7,7 @@ PostgreSQL'ga ko'chirish oson.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 from datetime import datetime
@@ -43,7 +44,9 @@ class Database:
     def reset(self, tables: list[str]) -> None:
         with self._lock:
             for t in tables:
-                self._conn.execute(f"DELETE FROM {t}")
+                if not re.fullmatch(r"[a-z_]+", t):
+                    raise ValueError(f"Noto'g'ri jadval nomi: {t!r}")
+                self._conn.execute(f"DELETE FROM {t}")  # nosec B608 - nom yuqorida tekshirildi
 
 
 def dumps(obj) -> str:
