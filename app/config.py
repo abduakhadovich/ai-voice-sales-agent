@@ -68,6 +68,10 @@ BACKEND_PORT = _int("BACKEND_PORT", 8000)
 CRM_PORT = _int("CRM_PORT", 8001)
 PBX_PORT = _int("PBX_PORT", 8002)
 
+# Servislar qaysi manzilda tinglaydi. Lokal: 127.0.0.1. Docker konteynerida: 0.0.0.0
+# (host'da port baribir faqat 127.0.0.1 ga ochiladi, docker-compose.yml ga qarang).
+BIND_HOST = os.environ.get("BIND_HOST", "127.0.0.1")
+
 BACKEND_URL = os.environ.get("BACKEND_URL", f"http://127.0.0.1:{BACKEND_PORT}")
 
 # --- amoCRM ---------------------------------------------------------------

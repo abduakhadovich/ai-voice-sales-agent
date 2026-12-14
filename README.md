@@ -1,6 +1,7 @@
 # AI Voice Sales Agent
 
 [![CI](https://github.com/abduakhadovich/ai-voice-sales-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/abduakhadovich/ai-voice-sales-agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Lidlarga avtomatik qo'ng'iroq qiladigan, **o'zbek tilida** suhbatlashadigan, natijani
 **amoCRM**'ga yozadigan va kerak bo'lsa suhbatni **operatorga** uzatadigan ovozli AI agent.
@@ -67,6 +68,23 @@ Lint va xavfsizlik tekshiruvlari (CI'dagi bilan bir xil):
 .venv\Scripts\pip-audit -r requirements.txt
 ```
 
+### Docker orqali
+
+Laboratoriya (mock amoCRM va 3CX bilan, `.env` shart emas):
+
+```powershell
+docker compose up --build lab
+```
+
+Production backend: `.env` da `APP_ENV=production` va barcha sirlar bo'lishi shart, aks holda konteyner ishga
+tushmaydi. Port host'da faqat `127.0.0.1:8000` ga ochiladi; tashqariga HTTPS reverse proxy (nginx, Caddy) orqali chiqaring.
+
+```powershell
+docker compose --profile prod up --build -d backend
+```
+
+Image root bo'lmagan foydalanuvchi bilan ishlaydi, ma'lumotlar `/app/var` volume'ida saqlanadi.
+
 ## Sozlamalar
 
 Laboratoriyada `.env` shart emas. Real amoCRM va ATS'ga ulanish uchun `.env.example` faylini
@@ -82,7 +100,8 @@ Laboratoriyada `.env` shart emas. Real amoCRM va ATS'ga ulanish uchun `.env.exam
 - Webhook siri va ATS kaliti `hmac.compare_digest` bilan solishtiriladi (timing attack'dan himoya).
   amoCRM webhook'larni imzolamaydi, shuning uchun `WEBHOOK_SECRET` uzun tasodifiy qiymat bo'lishi kerak.
   Webhook URL'idagi sir loglarga tushmasligi uchun reverse proxy access log'ida query string yashirilsin
-- **CI** har push va PR'da: `ruff`, unit + xavfsizlik testlari, laboratoriya e2e testi, `bandit` va `pip-audit`.
+- **CI** har push va PR'da: `ruff`, unit + xavfsizlik testlari, laboratoriya e2e testi, `bandit`, `pip-audit` va Docker image
+  (sirlarsiz ishga tushmasligi va dashboard login so'rashi tekshiriladi).
   Dependabot kutubxonalarni haftalik yangilab turadi
 
 ## Yo'l xaritasi
@@ -93,6 +112,10 @@ Laboratoriyada `.env` shart emas. Real amoCRM va ATS'ga ulanish uchun `.env.exam
 - [ ] LLM bilan javob tuzish (holatlar va xavfsizlik qoidalari kodda qoladi)
 - [ ] Real amoCRM va 3CX/Asterisk integratsiyasi
 - [ ] Pilot va production
+
+## Litsenziya
+
+[MIT](LICENSE)
 
 ## Muallif
 

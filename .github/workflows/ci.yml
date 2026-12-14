@@ -74,3 +74,38 @@ jobs:
         run: bandit -r app -ll
       - name: pip-audit (kutubxona zaifliklari)
         run: pip-audit -r requirements.txt
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install httpx==0.28.1
+      - name: Image yig'ish
+        run: docker build -t voice-agent:ci .
+      - name: Production rejimi sirlarsiz ishga tushmasligi kerak
+        run: |
+          if docker run --rm voice-agent:ci; then
+            echo "XATO: sirlarsiz ishga tushib ketdi"; exit 1
+          fi
+      - name: Production rejimi kuchli sirlar bilan ishga tushadi
+        run: |
+          s=$(python -c "import secrets; print(secrets.token_urlsafe(24))")
+          docker run -d --name prod -p 127.0.0.1:9000:8000 \
+            -e AMO_TOKEN=$s -e WEBHOOK_SECRET=$s -e PBX_API_KEY=$s -e DASHBOARD_PASSWORD=$s voice-agent:ci
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/health && break; sleep 1; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9000/api/kpi)
+          test "$code" = 401 || { echo "dashboard himoyasiz: $code"; docker logs prod; exit 1; }
+      - name: Laboratoriya konteyneri + e2e
+        run: |
+          docker compose up -d lab
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/health > /dev/null && break; sleep 1; done
+          python tests/e2e_lab.py
+      - name: Konteyner loglari (xato bo'lsa)
+        if: failure()
+        run: |
+          docker logs prod || true
+          docker compose logs lab || true

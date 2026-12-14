@@ -27,7 +27,7 @@ SERVICES = [
 async def main(open_browser: bool) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(config.VAR_DIR / "lab.log", encoding="utf-8")])
-    servers = [uvicorn.Server(uvicorn.Config(target, host="127.0.0.1", port=port, log_level="warning"))
+    servers = [uvicorn.Server(uvicorn.Config(target, host=config.BIND_HOST, port=port, log_level="warning"))
                for target, port, _ in SERVICES]
     print("\n=== AI Voice Sales Agent - LABORATORIYA ===")
     for _, port, name in SERVICES:
