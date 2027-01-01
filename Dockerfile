@@ -2,7 +2,7 @@
 #
 # Standart buyruq: production backend (APP_ENV=production). Sirlar berilmasa
 # servis ataylab ishga tushmaydi. Laboratoriya uchun: docker compose up lab
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
